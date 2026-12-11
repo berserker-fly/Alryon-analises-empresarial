@@ -237,7 +237,7 @@ async function acompanharJob(jid, ini = 0) {
 /* ───────────── filtros globais ───────────── */
 function renderFiltros() {
   const bar = $('#barra-filtros');
-  const mostrar = S.meta && S.meta.status === 'pronto' && !['projetos', 'plano', 'admin', 'modelo'].includes(S.view);
+  const mostrar = S.meta && S.meta.status === 'pronto' && !['projetos', 'plano', 'admin', 'modelo', 'integracoes'].includes(S.view);
   bar.classList.toggle('hidden', !mostrar);
   if (!mostrar || !S.painel) return;
   const dims = S.painel.dimensoes || [];
@@ -348,7 +348,7 @@ function render(carregando) {
   atualizarNav();
   renderFiltros();
   const v = $('#view');
-  if (carregando && S.meta && S.meta.status === 'pronto' && !['projetos', 'plano', 'admin'].includes(S.view)) {
+  if (carregando && S.meta && S.meta.status === 'pronto' && !['projetos', 'plano', 'admin', 'integracoes'].includes(S.view)) {
     v.innerHTML = '<div class="card empty">⚙️ Calculando no motor de dados…</div>'; return;
   }
   const fn = VIEWS[S.view] || VIEWS.projetos;
@@ -400,7 +400,10 @@ VIEWS.plano = (v) => {
       ${ing.aba ? `<li>Aba lida: <strong>${esc(ing.aba)}</strong> de ${ing.abas.length}</li>` : ''}
       <li>Cabeçalho real na linha <strong>${ing.linha_cabecalho}</strong>${ing.linhas_antes_cabecalho.length ? ` (${ing.linhas_antes_cabecalho.length} linha(s) de título ignoradas: <em>${esc(ing.linhas_antes_cabecalho.filter(Boolean).slice(0, 2).join(' / '))}</em>)` : ''}</li>
       <li>Registros lidos: <strong>${fint(ing.registros_lidos)}</strong> · rejeitados pelo leitor: <strong>${fint(ing.rejeitados_leitor_total)}</strong></li>
-      <li>Colunas: <strong>${ing.colunas.length}</strong> · tempo de leitura ${nf(1).format(ing.segundos)} s</li></ul>
+      <li>Colunas: <strong>${ing.colunas.length}</strong> · tempo de leitura ${nf(1).format(ing.segundos)} s</li>
+      ${m.origem_integracao ? `<li>Origem: integração <strong>${esc(m.origem_integracao.nome)}</strong>${m.origem_integracao.tabela ? ` · tabela <strong>${esc(m.origem_integracao.tabela)}</strong>` : ''} · extraído em ${new Date(m.origem_integracao.extraido_em * 1000).toLocaleString('pt-BR')}</li>
+      <li>Extração: <span class="tag ${m.origem_integracao.fecha ? 'tag-ok' : 'tag-err'}">${m.origem_integracao.fecha ? 'reconciliada' : 'divergente'}</span> ${esc(m.origem_integracao.equacao)}</li>
+      ${(m.origem_integracao.filtros || []).length || m.origem_integracao.periodo ? `<li>Filtros na origem: ${esc([...(m.origem_integracao.filtros || []).map((f) => `${f.campo} ${f.operador} ${f.valor}`), ...(m.origem_integracao.periodo && m.origem_integracao.periodo.campo ? [`${m.origem_integracao.periodo.campo} entre ${m.origem_integracao.periodo.de || 'início'} e ${m.origem_integracao.periodo.ate || 'hoje'}`] : [])].join(' · ') || 'nenhum')}</li>` : ''}` : ''}</ul>
       ${ing.avisos.map((a) => `<div class="aviso" style="margin-top:8px">${esc(a)}</div>`).join('')}
       ${editavel ? `<details style="margin-top:10px"><summary class="small" style="cursor:pointer">Ajustar leitura (aba, cabeçalho, separador)</summary>
         <div style="margin-top:8px">${ing.abas.length > 1 ? `<div class="form-row"><label>Aba</label><select id="rp-aba" class="select">${ing.abas.map((a) => `<option ${a.nome === ing.aba ? 'selected' : ''}>${esc(a.nome)}</option>`).join('')}</select></div>` : ''}
@@ -501,7 +504,7 @@ function graficoBarras(el, r, m, horizontal = true) {
   const itens = r.itens.slice().reverse();
   const c = grafico(el, { tooltip: { trigger: 'item', formatter: (p) => `${esc(p.name)}<br><strong>${fmt(p.value, m.unidade)}</strong><br>${fint(itens[p.dataIndex].linhas)} linhas` },
     grid: { left: 8, right: 30, top: 8, bottom: 8, containLabel: true },
-    yAxis: { type: 'category', data: itens.map((i) => i.membro), axisLabel: { width: 130, overflow: 'truncate' } }, xAxis: { type: 'value', axisLabel: { formatter: axFmt(m.unidade) } },
+    yAxis: { type: 'category', data: itens.map((i) => i.membro), axisLabel: { width: 130, overflow: 'truncate' }, axisTick: { show: false } }, xAxis: { type: 'value', splitNumber: 4, axisLabel: { formatter: axFmt(m.unidade), hideOverlap: true } },
     series: [{ type: 'bar', data: itens.map((i, k) => ({ value: i.valor, itemStyle: { color: i.outros ? css('--text3') : cores()[0], borderRadius: [0, 4, 4, 0] } })), barMaxWidth: 22,
       label: { show: true, position: 'right', formatter: (p) => axFmt(m.unidade)(p.value), color: css('--text2'), fontSize: 10 } }] });
   if (c) c.on('click', (e) => filtrarPor(r.dimensao, e.name));
@@ -815,6 +818,109 @@ function desenharResposta(r, el) {
   else if (r.tipo === 'valor') box.innerHTML = `<div class="big" style="font-size:1.6rem">${fmt(r.dados.valor, r.medida.unidade)}</div>`;
   else if (r.tipo === 'diagnostico' && r.dados.dimensoes && r.dados.dimensoes[0]) { const d = r.dados.dimensoes[0];
     box.innerHTML = `<div class="table-wrap" style="margin-top:6px"><table class="t"><thead><tr><th>${esc(d.dimensao)}</th><th class="num">${esc(r.dados.rotulo_base)}</th><th class="num">${esc(r.dados.rotulo_atual)}</th><th class="num">Δ</th></tr></thead><tbody>${d.membros.slice(0, 6).map((m) => `<tr><td>${esc(m.membro)}</td><td class="num">${fmt(m.base, r.dados.unidade)}</td><td class="num">${fmt(m.atual, r.dados.unidade)}</td><td class="num ${m.delta >= 0 ? 'up' : 'down'}">${fmt(m.delta, r.dados.unidade)}</td></tr>`).join('')}</tbody></table></div>`; }
+}
+
+/* ── Integrações via token (IXC, API REST) ── */
+VIEWS.integracoes = async (v) => {
+  v.innerHTML = '<div class="card empty">Carregando…</div>';
+  const [cat, lista] = await Promise.all([S.conectores || api('/api/integracoes/conectores'), api('/api/integracoes')]);
+  S.conectores = cat;
+  const adm = S.user.perfil === 'admin'; const ed = S.user.perfil !== 'leitor';
+  const st = { ok: ['tag-ok', 'Reconciliada'], divergente: ['tag-err', 'Divergente'], erro: ['tag-err', 'Erro'] };
+  v.innerHTML = `<div><div class="view-title">🔌 Integrações via token</div>
+    <div class="view-desc">Puxe dados direto de outros sistemas (ex.: IXC Provedor) com filtros aplicados na origem. O token fica cifrado no servidor e nunca volta para a tela. Os dados entram pelo mesmo caminho das planilhas: leitura estrita, plano de tratamento com aprovação e reconciliação.</div></div>
+    <div class="card"><div class="card-title">Integrações da organização <span class="card-sub">${lista.length}</span>${adm ? '<button class="btn btn-primary btn-xs" id="in-nova" style="margin-left:auto">+ Nova integração</button>' : ''}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">${lista.map((it) => `<div class="proj" style="cursor:default">
+      <div><strong>${esc(it.nome)}</strong> <span class="tag tag-muted">${esc(cat[it.tipo] ? cat[it.tipo].nome : it.tipo)}</span>
+        <div class="small muted">${esc(it.config.url_base)}${it.config.tabela ? ' · tabela ' + esc(it.config.tabela) : ''}${it.config.filtros.length ? ' · ' + it.config.filtros.map((f) => esc(`${f.campo} ${f.operador} ${f.valor}`)).join(', ') : ''}${it.config.periodo && it.config.periodo.campo ? ` · ${esc(it.config.periodo.campo)} ${esc(it.config.periodo.de || '…')} a ${esc(it.config.periodo.ate || '…')}` : ''}</div>
+        <div class="small muted">${it.ultima_sync ? `Última sincronização ${new Date(it.ultima_sync * 1000).toLocaleString('pt-BR')} · ${esc((it.ultimo_resumo || {}).equacao || (it.ultimo_resumo || {}).erro || '')}` : 'Nunca sincronizada'}${it.intervalo_horas ? ` · automática a cada ${nf(0).format(it.intervalo_horas)} h` : ''}${it.reaplicar_plano ? ' · reaplica o plano aprovado' : ''}</div></div>
+      <div class="inline">${it.ultimo_status ? `<span class="tag ${(st[it.ultimo_status] || ['tag-muted'])[0]}">${esc((st[it.ultimo_status] || [0, it.ultimo_status])[1])}</span>` : ''}
+        ${it.projeto_id ? `<button class="btn btn-xs" data-in-abrir="${esc(it.projeto_id)}">Abrir projeto</button>` : ''}
+        ${ed ? `<button class="btn btn-xs btn-primary" data-in-sync="${esc(it.id)}" ${it.em_execucao ? 'disabled' : ''}>⟳ Sincronizar</button>` : ''}
+        ${adm ? `<button class="btn btn-xs" data-in-edit="${esc(it.id)}">Editar</button><button class="btn btn-xs btn-danger" data-in-del="${esc(it.id)}">Excluir</button>` : ''}</div></div>`).join('') || '<div class="empty">Nenhuma integração. ' + (adm ? 'Clique em “Nova integração”.' : 'Peça a um administrador para cadastrar.') + '</div>'}</div></div>
+    <div class="card"><div class="card-title">Como funciona</div><ul class="lista-limpa small">
+      <li><strong>IXC Provedor:</strong> no IXC, crie um usuário de API com permissão de leitura nas tabelas desejadas e gere o token. Informe o endereço (https://seu-ixc), o ID desse usuário e o token.</li>
+      <li><strong>Filtros na origem:</strong> só os registros que atendem aos filtros e ao período são baixados (o IXC recebe qtype/query/oper e grid_param).</li>
+      <li><strong>Reconciliação:</strong> total informado pela API × registros recebidos × ids repetidos entre páginas. Se não fechar, a sincronização fica marcada como divergente.</li>
+      <li><strong>Sincronização automática:</strong> opcional (mínimo 1 h). Se “reaplicar plano” estiver ligado, as mesmas ações aprovadas antes são reaplicadas e registradas na auditoria; senão, cada nova carga aguarda aprovação.</li></ul></div>`;
+  $$('[data-in-abrir]', v).forEach((b) => b.onclick = async () => { await carregarProjetos(); abrirProjeto(b.dataset.inAbrir); });
+  $$('[data-in-sync]', v).forEach((b) => b.onclick = () => sincronizarIntegracao(b.dataset.inSync));
+  $$('[data-in-edit]', v).forEach((b) => b.onclick = () => formIntegracao(lista.find((x) => x.id === b.dataset.inEdit)));
+  $$('[data-in-del]', v).forEach((b) => b.onclick = async () => { if (!confirm('Excluir esta integração? O projeto já criado é mantido.')) return; await api(`/api/integracoes/${b.dataset.inDel}`, { method: 'DELETE' }); toast('Integração excluída.', 'ok'); VIEWS.integracoes(v); });
+  if ($('#in-nova', v)) $('#in-nova', v).onclick = () => formIntegracao(null);
+};
+
+async function sincronizarIntegracao(iid) {
+  modalProgresso('Conectando ao sistema de origem', 0);
+  try {
+    const r = await api(`/api/integracoes/${iid}/sincronizar`, { body: {} });
+    const j = await acompanharJob(r.job);
+    await carregarProjetos(); await abrirProjeto(j.projeto);
+    toast(S.meta.status === 'pronto' ? 'Dados sincronizados e plano aprovado reaplicado.' : 'Dados extraídos. Revise e aprove o plano de tratamento.', 'ok');
+  } catch (e) { fecharTravado(); toast(e.message, 'err'); if (S.view === 'integracoes') VIEWS.integracoes($('#view')); }
+}
+
+function formIntegracao(it) {
+  const cat = S.conectores; const tipo0 = it ? it.tipo : 'ixc'; const c = it ? it.config : { filtros: [], periodo: {} };
+  const linhaFiltro = (f = {}) => `<div class="inline fl" style="margin-top:4px"><input class="input f-campo" placeholder="campo (ex.: status)" value="${esc(f.campo || '')}" style="flex:1">
+    <select class="select f-op" style="width:auto">${Object.entries(cat.ixc.operadores).map(([k, d]) => `<option value="${esc(k)}" ${k === (f.operador || '=') ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
+    <input class="input f-val" placeholder="valor" value="${esc(f.valor || '')}" style="flex:1"><button class="btn btn-xs f-rm" type="button">✕</button></div>`;
+  const b = abrirModal(`<div class="modal-head"><h3>${it ? 'Editar' : 'Nova'} integração</h3><button class="btn btn-xs" data-fechar>✕</button></div>
+    <form id="fi">
+    <div class="form-row"><label>Sistema</label><select id="fi-tipo" class="select">${Object.entries(cat).map(([k, x]) => `<option value="${k}" ${k === tipo0 ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
+    <div id="fi-desc" class="small muted" style="margin:-4px 0 8px"></div>
+    <div class="form-row"><label>Nome</label><input id="fi-nome" class="input" required value="${esc(it ? it.nome : '')}" placeholder="Ex.: IXC — contratos ativos"></div>
+    <div class="form-row"><label id="fi-url-l">Endereço</label><input id="fi-url" class="input" required value="${esc(c.url_base || '')}" placeholder="https://ixc.seuprovedor.com.br"></div>
+    <div class="so-ixc"><div class="form-row"><label>Tabela</label><select id="fi-tab" class="select">${cat.ixc.tabelas.map((t) => `<option value="${esc(t.tabela)}" data-data="${esc(t.data || '')}" ${t.tabela === c.tabela ? 'selected' : ''}>${esc(t.nome)} (${esc(t.tabela)})</option>`).join('')}<option value="__outra" ${c.tabela && !cat.ixc.tabelas.some((t) => t.tabela === c.tabela) ? 'selected' : ''}>Outra…</option></select></div>
+      <div class="form-row" id="fi-tab-o-r"><label>Nome da tabela</label><input id="fi-tab-o" class="input" value="${esc(c.tabela && !cat.ixc.tabelas.some((t) => t.tabela === c.tabela) ? c.tabela : '')}"></div>
+      <div class="form-row"><label>ID do usuário da API</label><input id="fi-uid" class="input" placeholder="${it ? '(mantido — preencha só para trocar)' : 'Ex.: 12'}"></div></div>
+    <div class="so-rest"><div class="form-row"><label>Autenticação</label><select id="fi-auth" class="select">${[['bearer', 'Bearer token'], ['basic', 'Basic (usuário + token)'], ['cabecalho', 'Cabeçalho próprio']].map(([k, d]) => `<option value="${k}" ${k === c.autenticacao ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+      <div class="form-row"><label>Cabeçalho / usuário</label><input id="fi-cab" class="input" value="${esc(c.cabecalho || '')}" placeholder="X-Api-Key (cabeçalho) ou usuário (Basic)"></div>
+      <div class="form-row"><label>Caminho da lista</label><input id="fi-cam" class="input" value="${esc(c.caminho_registros || '')}" placeholder="ex.: data.items (vazio = raiz)"></div>
+      <div class="form-row"><label>Campo do total</label><input id="fi-tot" class="input" value="${esc(c.campo_total || '')}" placeholder="ex.: meta.total (opcional, para reconciliar)"></div>
+      <div class="form-row"><label>Paginação</label><select id="fi-pag" class="select">${[['nenhuma', 'Sem paginação'], ['pagina', 'Por página (page/limit)'], ['offset', 'Por deslocamento (offset/limit)']].map(([k, d]) => `<option value="${k}" ${k === c.paginacao ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+      <div class="form-row"><label>Parâmetros de período</label><div class="inline"><input id="fi-pde" class="input" value="${esc(c.param_de || '')}" placeholder="param 'de' (ex.: data_inicio)"><input id="fi-pate" class="input" value="${esc(c.param_ate || '')}" placeholder="param 'até'"></div></div></div>
+    <div class="form-row"><label>Token</label><input id="fi-tok" class="input" type="password" autocomplete="new-password" ${it ? 'placeholder="(mantido — preencha só para trocar)"' : 'required'}></div>
+    <div class="card-title" style="margin-top:10px">Filtros aplicados na origem</div>
+    <div id="fi-fl">${(c.filtros || []).map(linhaFiltro).join('')}</div><button class="btn btn-xs" type="button" id="fi-add" style="margin-top:6px">+ Filtro</button>
+    <div class="form-row" style="margin-top:10px"><label>Período</label><div class="inline"><input id="fi-pc" class="input" placeholder="campo de data" value="${esc((c.periodo || {}).campo || '')}" style="flex:1"><input id="fi-de" type="date" class="input" value="${esc((c.periodo || {}).de || '')}"><input id="fi-ate" type="date" class="input" value="${esc((c.periodo || {}).ate || '')}"></div></div>
+    <div class="form-row"><label>Limite de registros</label><input id="fi-lim" type="number" min="1" class="input" value="${esc(c.limite || '')}" placeholder="padrão do servidor"></div>
+    <div class="form-row"><label>Sincronização automática</label><select id="fi-int" class="select">${[[0, 'Desligada (manual)'], [1, 'A cada 1 hora'], [6, 'A cada 6 horas'], [12, 'A cada 12 horas'], [24, 'Diária']].map(([k, d]) => `<option value="${k}" ${+k === +(it ? it.intervalo_horas : 0) ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+    <label class="small inline"><input type="checkbox" id="fi-rea" ${it && it.reaplicar_plano ? 'checked' : ''}> Reaplicar automaticamente o plano de tratamento já aprovado nas próximas cargas (registrado na auditoria)</label>
+    <div id="fi-res" style="margin-top:10px"></div>
+    <div class="inline" style="margin-top:12px;justify-content:flex-end"><button class="btn" type="button" id="fi-test">Testar conexão</button><button class="btn btn-primary">Salvar</button></div></form>`, true);
+  const tipoSel = $('#fi-tipo', b);
+  const atualizar = () => {
+    const t = tipoSel.value; $('#fi-desc', b).textContent = cat[t].descricao;
+    $$('.so-ixc', b).forEach((e) => e.classList.toggle('hidden', t !== 'ixc')); $$('.so-rest', b).forEach((e) => e.classList.toggle('hidden', t !== 'rest'));
+    $('#fi-url-l', b).textContent = t === 'ixc' ? 'Endereço do IXC' : 'URL da API';
+    $('#fi-tab-o-r', b).classList.toggle('hidden', $('#fi-tab', b).value !== '__outra');
+  };
+  tipoSel.onchange = atualizar; $('#fi-tab', b).onchange = () => { atualizar(); const d = $('#fi-tab', b).selectedOptions[0].dataset.data; if (d && !$('#fi-pc', b).value) $('#fi-pc', b).value = d; };
+  atualizar();
+  const ligarRm = () => $$('.f-rm', b).forEach((x) => x.onclick = () => x.closest('.fl').remove());
+  $('#fi-add', b).onclick = () => { $('#fi-fl', b).insertAdjacentHTML('beforeend', linhaFiltro()); ligarRm(); }; ligarRm();
+  const coletar = () => {
+    const t = tipoSel.value; const tab = $('#fi-tab', b).value === '__outra' ? $('#fi-tab-o', b).value.trim() : $('#fi-tab', b).value;
+    const config = { url_base: $('#fi-url', b).value.trim(), filtros: $$('.fl', b).map((l) => ({ campo: $('.f-campo', l).value.trim(), operador: $('.f-op', l).value, valor: $('.f-val', l).value })).filter((f) => f.campo),
+      periodo: { campo: $('#fi-pc', b).value.trim(), de: $('#fi-de', b).value, ate: $('#fi-ate', b).value }, limite: +$('#fi-lim', b).value || undefined };
+    const segredo = { token: $('#fi-tok', b).value };
+    if (t === 'ixc') { config.tabela = tab; segredo.usuario_id = $('#fi-uid', b).value.trim(); }
+    else { Object.assign(config, { url: config.url_base, autenticacao: $('#fi-auth', b).value, caminho_registros: $('#fi-cam', b).value.trim(), campo_total: $('#fi-tot', b).value.trim(), paginacao: $('#fi-pag', b).value, param_de: $('#fi-pde', b).value.trim(), param_ate: $('#fi-pate', b).value.trim() });
+      if ($('#fi-auth', b).value === 'basic') segredo.usuario = $('#fi-cab', b).value.trim(); else config.cabecalho = $('#fi-cab', b).value.trim(); }
+    return { tipo: t, nome: $('#fi-nome', b).value.trim(), config, segredo, intervalo_horas: +$('#fi-int', b).value, reaplicar_plano: $('#fi-rea', b).checked };
+  };
+  $('#fi-test', b).onclick = async () => {
+    const d = coletar(); const res = $('#fi-res', b); res.innerHTML = '<div class="aviso">Testando…</div>';
+    try { const r = await api('/api/integracoes/testar', { body: { tipo: d.tipo, config: d.config, segredo: d.segredo, id: it ? it.id : null } });
+      res.innerHTML = `<div class="aviso ok">✔ ${esc(r.mensagem)}</div><div class="small muted" style="margin-top:4px">Colunas: ${esc(r.colunas.slice(0, 40).join(', '))}${r.colunas.length > 40 ? '…' : ''}</div>`;
+    } catch (e) { res.innerHTML = `<div class="aviso err">${esc(e.message)}</div>`; }
+  };
+  $('#fi', b).onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api(it ? `/api/integracoes/${it.id}` : '/api/integracoes', { method: it ? 'PUT' : 'POST', body: coletar() }); fecharModal(); toast('Integração salva. O token foi guardado cifrado.', 'ok'); VIEWS.integracoes($('#view')); }
+    catch (err) { $('#fi-res', b).innerHTML = `<div class="aviso err">${esc(err.message)}</div>`; }
+  };
 }
 
 /* ── Administração ── */

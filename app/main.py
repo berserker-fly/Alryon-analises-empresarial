@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
-from . import armazenamento as arm, chat, exportar, projeto as pj
+from . import armazenamento as arm, chat, exportar, integracoes as integ, projeto as pj
 from .medidas import calcular
 from .semantica import PAPEIS, SETORES
 
@@ -23,6 +23,14 @@ COOKIE = "alryon_sessao"
 
 app = FastAPI(title="Alryon Análises Empresariais — BI automático", version="1.0.0")
 arm.iniciar()
+integ.iniciar()
+if os.environ.get("ALRYON_AGENDADOR", "1") == "1":
+    integ.iniciar_agendador()
+
+
+@app.exception_handler(integ.ErroIntegracao)
+def _erro_integracao(request, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=400)
 
 
 @app.exception_handler(ValueError)
@@ -375,6 +383,87 @@ def exportar_(pid: str, formato: str, f: Filtros, com_csv: bool = False, u: dict
     finally:
         con.close()
     raise HTTPException(404, "Formato de exportação desconhecido.")
+
+
+# ───────────────────────────── integrações via token ─────────────────────────────
+
+class Integracao(BaseModel):
+    nome: str = ""
+    tipo: str
+    config: dict = {}
+    segredo: dict = {}
+    intervalo_horas: float = 0
+    reaplicar_plano: bool = False
+
+
+class TesteIntegracao(BaseModel):
+    tipo: str | None = None
+    config: dict = {}
+    segredo: dict = {}
+    id: str | None = None
+
+
+def _iid(iid: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{12}", iid):
+        raise HTTPException(404, "Integração não encontrada.")
+    return iid
+
+
+@app.get("/api/integracoes/conectores")
+def conectores(u: dict = Depends(usuario)):
+    return integ.CONECTORES
+
+
+@app.get("/api/integracoes")
+def listar_integracoes(u: dict = Depends(usuario)):
+    return integ.listar(u["org_id"])
+
+
+@app.post("/api/integracoes")
+def criar_integracao(dados: Integracao, u: dict = Depends(admin)):
+    return {"id": integ.salvar(u["org_id"], u["email"], dados.model_dump())}
+
+
+@app.put("/api/integracoes/{iid}")
+def editar_integracao(iid: str, dados: Integracao, u: dict = Depends(admin)):
+    if not integ.obter(u["org_id"], _iid(iid)):
+        raise HTTPException(404, "Integração não encontrada.")
+    integ.salvar(u["org_id"], u["email"], dados.model_dump(), _iid(iid))
+    return {"ok": True}
+
+
+@app.delete("/api/integracoes/{iid}")
+def excluir_integracao(iid: str, u: dict = Depends(admin)):
+    if not integ.obter(u["org_id"], _iid(iid)):
+        raise HTTPException(404, "Integração não encontrada.")
+    integ.excluir(u["org_id"], u["email"], _iid(iid))
+    return {"ok": True}
+
+
+@app.post("/api/integracoes/testar")
+def testar_integracao(t: TesteIntegracao, u: dict = Depends(editor)):
+    if t.id:
+        it = integ.obter(u["org_id"], _iid(t.id), com_segredo=True)
+        if not it:
+            raise HTTPException(404, "Integração não encontrada.")
+        tipo, config = t.tipo or it["tipo"], t.config or it["config"]
+        segredo = {**it["segredo"], **{k: v for k, v in t.segredo.items() if v}}
+    else:
+        tipo, config, segredo = t.tipo, t.config, t.segredo
+    arm.auditar(u["org_id"], u["email"], "integracao_teste", {"tipo": tipo, "id": t.id})
+    return integ.testar(tipo, config, segredo)
+
+
+@app.post("/api/integracoes/{iid}/sincronizar")
+def sincronizar_integracao(iid: str, u: dict = Depends(editor)):
+    it = integ.obter(u["org_id"], _iid(iid))
+    if not it:
+        raise HTTPException(404, "Integração não encontrada.")
+    if it["em_execucao"]:
+        raise HTTPException(409, "Esta integração já está sincronizando.")
+    jid = pj.novo_job(u["org_id"], it.get("projeto_id"), "integracao")
+    pj.rodar_em_thread(jid, integ.sincronizar, u["org_id"], iid, u["email"])
+    return {"job": jid}
 
 
 @app.get("/api/saude")

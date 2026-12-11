@@ -52,7 +52,14 @@ def gerar_plano(con, ingestao: dict, perfil: dict) -> dict:
             ).fetchall()]
             tipos[c]["falhas_conversao"] = falhas
             tipos[c]["exemplos_falha"] = exemplos
-            if falhas:
+            if falhas and falhas >= p["preenchidos"]:
+                # nenhum valor converte (ex.: '0000-00-00' usado como vazio): propor texto, sem perder nada
+                achados.append({"tipo": "observacao_tipo", "gravidade": "media", "coluna": c, "linhas": falhas,
+                                "descricao": f"Nenhum valor de '{c}' é {p['tipo']} válido (ex.: {', '.join(map(str, exemplos[:4]))}); "
+                                             "proposto manter como texto.",
+                                "sugestao": "Se esses valores significam 'vazio' na origem, isso pode ser tratado na origem."})
+                tipos[c].update({"tipo": "texto", "proposto": "texto", "formato": None, "falhas_conversao": 0, "exemplos_falha": []})
+            elif falhas:
                 achados.append({"tipo": "falha_conversao", "gravidade": "alta" if falhas / max(1, p["preenchidos"]) > 0.02 else "media",
                                 "coluna": c, "linhas": falhas,
                                 "descricao": f"{fmt_int(falhas)} valor(es) de '{c}' não são {p['tipo']} válidos "
@@ -235,6 +242,8 @@ def aplicar_plano(con, pasta: str, plano: dict, aprovadas: list[str], tipos_ajus
         if c in tipos:
             tipos[c]["tipo"] = ajuste.get("tipo", tipos[c]["tipo"])
             tipos[c]["formato"] = ajuste.get("formato", tipos[c]["formato"])
+            if tipos[c]["tipo"] != plano["tipos"][c]["tipo"] or tipos[c]["formato"] != plano["tipos"][c].get("formato"):
+                tipos[c]["ajustado_pelo_usuario"] = True
     acoes = {a["id"]: a for a in plano["acoes"]}
     aplicadas = [acoes[i] for i in aprovadas if i in acoes]
     log = []
