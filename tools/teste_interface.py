@@ -33,6 +33,11 @@ with sync_playwright() as pw:
     p.click("#f-registrar button[type=submit]")
     p.wait_for_selector("#dz", timeout=30000)
     p.screenshot(path=f"{FOTOS}/01_projetos.png")
+    n_paletas = p.eval_on_selector_all("#sel-palette option", "os => os.length")
+    checar(n_paletas == 8, f"seletor tem as 8 paletas (encontradas {n_paletas})")
+    esperado = os.environ.get("ALRYON_VERSAO_ESPERADA")
+    if esperado:
+        checar(p.text_content("#t-versao").strip() == f"Versão {esperado}", f"rodapé mostra a versão {esperado}")
 
     # aba Usuários, LGPD e auditoria (logo após o cadastro, sem projeto)
     p.click("#nav [data-v=admin]")

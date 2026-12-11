@@ -174,6 +174,7 @@ function atualizarNav() {
 /* ───────────── início ───────────── */
 async function iniciarApp() {
   S.estado = await api('/api/estado');
+  if ($('#t-versao')) $('#t-versao').textContent = S.estado.versao ? `Versão ${S.estado.versao}` : '';
   try { S.user = await api('/api/auth/eu'); } catch { S.user = null; }
   if (!S.user) { mostrarAuth(); return; }
   $('#auth').classList.add('hidden'); $('#app').classList.remove('hidden');

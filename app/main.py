@@ -15,6 +15,7 @@ from starlette.background import BackgroundTask
 from . import armazenamento as arm, chat, exportar, integracoes as integ, projeto as pj
 from .medidas import calcular
 from .semantica import PAPEIS, SETORES
+from .versao import VERSAO
 
 ESTATICO = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static")
 EXTENSOES = (".csv", ".tsv", ".txt", ".xlsx", ".xlsm", ".xls")
@@ -102,7 +103,7 @@ def _cookie(resp: Response, token: str, request: Request):
 @app.get("/api/estado")
 def estado():
     return {"tem_usuarios": arm.existe_usuario(), "setores": {k: v["nome"] for k, v in SETORES.items()} | {"generico": "Genérico"},
-            "papeis": PAPEIS}
+            "papeis": PAPEIS, "versao": VERSAO}
 
 
 @app.post("/api/auth/registrar")
@@ -468,7 +469,18 @@ def sincronizar_integracao(iid: str, u: dict = Depends(editor)):
 
 @app.get("/api/saude")
 def saude():
-    return {"ok": True, "jobs_em_execucao": sum(1 for j in pj.JOBS.values() if j["status"] == "executando")}
+    return {"ok": True, "versao": VERSAO, "jobs_em_execucao": sum(1 for j in pj.JOBS.values() if j["status"] == "executando")}
+
+
+@app.middleware("http")
+async def _sem_cache_antigo(request: Request, call_next):
+    resp = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        # o navegador pode guardar, mas precisa confirmar com o servidor antes de usar (evita telas de versão antiga)
+        resp.headers["Cache-Control"] = "no-cache"
+    else:
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 app.mount("/", StaticFiles(directory=ESTATICO, html=True), name="estatico")

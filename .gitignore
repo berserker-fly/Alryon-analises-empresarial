@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 *.parquet
 node_modules/
+app/_versao.py
