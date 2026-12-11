@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-mode="dark" data-palette="violet">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alryon Análises Empresariais — BI Automático</title>
+<link rel="stylesheet" href="app.css">
+<script src="vendor/echarts.min.js"></script>
+</head>
+<body>
+
+<!-- ACESSO -->
+<div id="auth" class="auth-gate hidden">
+  <div class="auth-box">
+    <div class="brand"><div class="brand-icon">A</div><div>Alryon<small>Análises Empresariais</small></div></div>
+    <div class="auth-tabs">
+      <button class="btn btn-xs on" data-auth="entrar">Entrar</button>
+      <button class="btn btn-xs" data-auth="registrar">Criar organização</button>
+    </div>
+    <form id="f-entrar">
+      <h2>Acessar organização</h2>
+      <div class="form-row"><label for="le">E-mail</label><input id="le" class="input" type="email" autocomplete="username" required></div>
+      <div class="form-row"><label for="ls">Senha</label><input id="ls" class="input" type="password" autocomplete="current-password" required></div>
+      <button class="btn btn-primary" type="submit" style="width:100%">Entrar</button>
+    </form>
+    <form id="f-registrar" class="hidden">
+      <h2>Criar organização (multiempresa)</h2>
+      <div class="form-row"><label for="re">Empresa</label><input id="re" class="input" required></div>
+      <div class="form-row"><label for="rn">Seu nome</label><input id="rn" class="input" required></div>
+      <div class="form-row"><label for="rm">E-mail</label><input id="rm" class="input" type="email" required></div>
+      <div class="form-row"><label for="rs">Senha (mín. 8 caracteres)</label><input id="rs" class="input" type="password" minlength="8" required></div>
+      <button class="btn btn-primary" type="submit" style="width:100%">Criar e entrar como administrador</button>
+    </form>
+    <div class="auth-hint">Os dados de cada organização ficam isolados. Nenhum número é inventado: tudo é calculado da planilha enviada.</div>
+  </div>
+</div>
+
+<!-- APLICAÇÃO -->
+<div id="app" class="ws-root hidden">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-icon">A</div><div>Alryon<small>BI automático</small></div></div>
+    <nav class="sidebar-nav" id="nav">
+      <button class="nav-it" data-v="projetos"><span class="ic">📁</span>Projetos</button>
+      <div class="nav-sec">Análise</div>
+      <button class="nav-it pr" data-v="executiva"><span class="ic">📊</span>Visão Executiva</button>
+      <button class="nav-it pr" data-v="tendencia"><span class="ic">📈</span>Tendência</button>
+      <button class="nav-it pr" data-v="segmentacao"><span class="ic">🧩</span>Segmentação</button>
+      <button class="nav-it pr" data-v="diagnostico"><span class="ic">🔍</span>Diagnóstico</button>
+      <button class="nav-it pr" data-v="previsao"><span class="ic">🔮</span>Previsão e Cenários</button>
+      <button class="nav-it pr" data-v="alertas"><span class="ic">🚨</span>Alertas e Ações</button>
+      <button class="nav-it pr" data-v="detalhe"><span class="ic">📋</span>Operação / Detalhe</button>
+      <div class="nav-sec">Dados</div>
+      <button class="nav-it pq" data-v="plano"><span class="ic">🧪</span>Plano de tratamento</button>
+      <button class="nav-it pr" data-v="qualidade"><span class="ic">🛡️</span>Qualidade e Reconciliação</button>
+      <button class="nav-it pr" data-v="modelo"><span class="ic">🧬</span>Modelo e Medidas</button>
+      <button class="nav-it pr" data-v="chat"><span class="ic">💬</span>Chat analítico e SQL</button>
+      <div class="nav-sec adm">Administração</div>
+      <button class="nav-it adm" data-v="admin"><span class="ic">🔐</span>Usuários, LGPD e Auditoria</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="tenant-box"><div id="t-org" class="tenant-name">—</div><div id="t-user" class="tenant-sub">—</div></div>
+      <select id="sel-palette" class="select" aria-label="Paleta de cores" style="font-size:.78rem;padding:6px 9px">
+        <option value="violet">Paleta Violeta</option><option value="cristal">Paleta Cristal (petróleo e ouro)</option>
+      </select>
+      <button id="btn-mode" class="btn btn-xs">🌓 Modo claro/escuro</button>
+      <button id="btn-sair" class="btn btn-xs btn-danger">Sair</button>
+    </div>
+  </aside>
+
+  <main class="ws-main">
+    <header class="ws-topbar">
+      <div class="topbar-title"><h1 id="tb-titulo">Projetos</h1><span id="tb-tags" class="inline"></span></div>
+      <div class="topbar-groups no-print" id="tb-acoes">
+        <div class="btn-grp pr-only"><span class="btn-grp-label">Base</span><div class="btn-grp-row">
+          <button class="btn" id="btn-nova">⇪ Nova planilha</button>
+        </div></div>
+        <div class="btn-grp pr-only"><span class="btn-grp-label">Exportar</span><div class="btn-grp-row">
+          <button class="btn" data-exp="csv" title="Dados filtrados em CSV (UTF-8, ;)">CSV</button>
+          <button class="btn" data-exp="xlsx" title="KPIs, medidas, qualidade, reconciliação e dados">Excel</button>
+          <button class="btn" data-exp="pacote" title="Modelo + medidas DAX/SQL/Python + TMDL + script de reprodução">Pacote técnico</button>
+          <button class="btn" id="btn-pdf" title="Imprimir/salvar a página atual em PDF">PDF</button>
+        </div></div>
+      </div>
+    </header>
+    <div class="ws-body">
+      <div id="barra-filtros" class="filters-bar hidden no-print"></div>
+      <div id="view"></div>
+    </div>
+  </main>
+</div>
+
+<input id="file" type="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls" class="hidden">
+<div id="modal" class="modal-bg hidden" role="dialog" aria-modal="true"><div class="modal" id="modal-box"></div></div>
+<div id="toasts" class="toast-box" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
