@@ -7,7 +7,7 @@ Clique neste link (ele sempre baixa a versão mais nova):
 
 **https://github.com/berserker-fly/Alryon-analises-empresarial/releases/latest/download/Alryon-Instalador.exe**
 
-O arquivo tem cerca de 200 MB. Espere o download terminar.
+O arquivo tem cerca de 125 MB. Espere o download terminar.
 
 ## 2. Instalar
 1. Abra a pasta **Downloads** e clique duas vezes em **Alryon-Instalador.exe**.
