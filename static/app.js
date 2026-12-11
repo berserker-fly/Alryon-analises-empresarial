@@ -70,6 +70,12 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#mod
 
 /* ───────────── gráficos ───────────── */
 const PALETAS = {
+  'esmeralda': ['#10b981', '#38bdf8', '#facc15', '#a78bfa', '#fb7185', '#2dd4bf', '#a3e635', '#f97316', '#60a5fa', '#6ee7b7'],
+  'oceano': ['#3b82f6', '#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#facc15', '#fb7185', '#22d3ee', '#93c5fd'],
+  'por-do-sol': ['#f97316', '#fb7185', '#facc15', '#38bdf8', '#a78bfa', '#34d399', '#f472b6', '#fbbf24', '#60a5fa', '#fdba74'],
+  'orquidea': ['#d946ef', '#f472b6', '#22d3ee', '#facc15', '#a3e635', '#818cf8', '#fb923c', '#34d399', '#f9a8d4', '#60a5fa'],
+  'grafite': ['#94a3b8', '#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#e2e8f0', '#fb7185', '#2dd4bf', '#fde047'],
+  'vinho': ['#e11d48', '#fda4af', '#fbbf24', '#2dd4bf', '#a78bfa', '#60a5fa', '#a3e635', '#fb923c', '#f472b6', '#94a3b8'],
   violet: ['#8b5cf6', '#22d3ee', '#f59e0b', '#10b981', '#f472b6', '#60a5fa', '#a3e635', '#fb7185', '#c084fc', '#2dd4bf'],
   cristal: ['#1b8a9e', '#d4af37', '#22d3ee', '#f472b6', '#a3e635', '#fbbf24', '#7c3aed', '#fb7185', '#60a5fa', '#f2d675'],
 };
