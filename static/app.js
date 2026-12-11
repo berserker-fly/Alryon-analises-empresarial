@@ -5,7 +5,7 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const S = { user: null, estado: null, projetos: [], pid: null, meta: null, painel: null, filtros: {}, view: 'projetos', charts: [], tabela: { pagina: 1, busca: '', ordem: null }, chat: [] };
+const S = { seq: 0, user: null, estado: null, projetos: [], pid: null, meta: null, painel: null, filtros: {}, view: 'projetos', charts: [], tabela: { pagina: 1, busca: '', ordem: null }, chat: [] };
 
 /* ───────────── formatação pt-BR ───────────── */
 const nf = (c) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c });
@@ -352,7 +352,18 @@ function render(carregando) {
     v.innerHTML = '<div class="card empty">⚙️ Calculando no motor de dados…</div>'; return;
   }
   const fn = VIEWS[S.view] || VIEWS.projetos;
-  try { fn(v); } catch (e) { console.error(e); v.innerHTML = `<div class="aviso err">Erro ao montar a página: ${esc(e.message)}</div>`; }
+  v.dataset.seq = String(++S.seq);
+  const meu = v.dataset.seq;
+  const erroTela = (e) => {
+    console.error(e);
+    if (v.dataset.seq !== meu) return;
+    v.innerHTML = `<div class="aviso err">Não foi possível montar esta página: ${esc((e && e.message) || e)}. <button class="btn btn-xs" id="tela-de-novo">Tentar de novo</button></div>`;
+    $('#tela-de-novo', v).onclick = () => render();
+  };
+  try {
+    const r = fn(v);
+    if (r && typeof r.then === 'function') r.then(() => { if (v.dataset.seq === meu) ligarLinhagem(v); }, erroTela);
+  } catch (e) { erroTela(e); }
   ligarLinhagem(v);
 }
 
@@ -823,8 +834,10 @@ function desenharResposta(r, el) {
 /* ── Integrações via token (IXC, API REST) ── */
 VIEWS.integracoes = async (v) => {
   v.innerHTML = '<div class="card empty">Carregando…</div>';
+  const meu = v.dataset.seq;
   const [cat, lista] = await Promise.all([S.conectores || api('/api/integracoes/conectores'), api('/api/integracoes')]);
   S.conectores = cat;
+  if (v.dataset.seq !== meu) return;
   const adm = S.user.perfil === 'admin'; const ed = S.user.perfil !== 'leitor';
   const st = { ok: ['tag-ok', 'Reconciliada'], divergente: ['tag-err', 'Divergente'], erro: ['tag-err', 'Erro'] };
   v.innerHTML = `<div><div class="view-title">🔌 Integrações via token</div>
@@ -846,7 +859,7 @@ VIEWS.integracoes = async (v) => {
   $$('[data-in-abrir]', v).forEach((b) => b.onclick = async () => { await carregarProjetos(); abrirProjeto(b.dataset.inAbrir); });
   $$('[data-in-sync]', v).forEach((b) => b.onclick = () => sincronizarIntegracao(b.dataset.inSync));
   $$('[data-in-edit]', v).forEach((b) => b.onclick = () => formIntegracao(lista.find((x) => x.id === b.dataset.inEdit)));
-  $$('[data-in-del]', v).forEach((b) => b.onclick = async () => { if (!confirm('Excluir esta integração? O projeto já criado é mantido.')) return; await api(`/api/integracoes/${b.dataset.inDel}`, { method: 'DELETE' }); toast('Integração excluída.', 'ok'); VIEWS.integracoes(v); });
+  $$('[data-in-del]', v).forEach((b) => b.onclick = async () => { if (!confirm('Excluir esta integração? O projeto já criado é mantido.')) return; await api(`/api/integracoes/${b.dataset.inDel}`, { method: 'DELETE' }); toast('Integração excluída.', 'ok'); render(); });
   if ($('#in-nova', v)) $('#in-nova', v).onclick = () => formIntegracao(null);
 };
 
@@ -857,7 +870,7 @@ async function sincronizarIntegracao(iid) {
     const j = await acompanharJob(r.job);
     await carregarProjetos(); await abrirProjeto(j.projeto);
     toast(S.meta.status === 'pronto' ? 'Dados sincronizados e plano aprovado reaplicado.' : 'Dados extraídos. Revise e aprove o plano de tratamento.', 'ok');
-  } catch (e) { fecharTravado(); toast(e.message, 'err'); if (S.view === 'integracoes') VIEWS.integracoes($('#view')); }
+  } catch (e) { fecharTravado(); toast(e.message, 'err'); if (S.view === 'integracoes') render(); }
 }
 
 function formIntegracao(it) {
@@ -918,28 +931,40 @@ function formIntegracao(it) {
   };
   $('#fi', b).onsubmit = async (e) => {
     e.preventDefault();
-    try { await api(it ? `/api/integracoes/${it.id}` : '/api/integracoes', { method: it ? 'PUT' : 'POST', body: coletar() }); fecharModal(); toast('Integração salva. O token foi guardado cifrado.', 'ok'); VIEWS.integracoes($('#view')); }
+    try { await api(it ? `/api/integracoes/${it.id}` : '/api/integracoes', { method: it ? 'PUT' : 'POST', body: coletar() }); fecharModal(); toast('Integração salva. O token foi guardado cifrado.', 'ok'); render(); }
     catch (err) { $('#fi-res', b).innerHTML = `<div class="aviso err">${esc(err.message)}</div>`; }
   };
 }
 
 /* ── Administração ── */
 VIEWS.admin = async (v) => {
-  v.innerHTML = '<div class="card empty">Carregando…</div>';
-  const [us, au] = await Promise.all([api('/api/usuarios'), api('/api/auditoria')]);
+  const meu = v.dataset.seq;
+  v.innerHTML = '<div class="view-title">🔐 Usuários, LGPD e auditoria</div><div class="card empty">Carregando usuários e auditoria…</div>';
+  // cada parte carrega separada: se uma falhar, as outras aparecem e o erro é mostrado (nunca tela vazia)
+  const [rUs, rAu] = await Promise.allSettled([api('/api/usuarios'), api('/api/auditoria')]);
+  if (v.dataset.seq !== meu) return;   // o usuário já foi para outra tela
+  const falha = (r, oque) => `<div class="aviso err">Não foi possível carregar ${oque}: ${esc((r.reason && r.reason.message) || 'erro desconhecido')}. <button class="btn btn-xs" data-recarregar>Tentar de novo</button></div>`;
+  const us = rUs.status === 'fulfilled' && Array.isArray(rUs.value) ? rUs.value : null;
+  const au = rAu.status === 'fulfilled' && Array.isArray(rAu.value) ? rAu.value : null;
+  const quando = (t) => { const d = new Date(Number(t) * 1000); return isNaN(d) ? '—' : d.toLocaleString('pt-BR'); };
+  const perfis = { admin: 'Administrador', editor: 'Editor', leitor: 'Leitor' };
   v.innerHTML = `<div class="view-title">🔐 Usuários, LGPD e auditoria</div><div class="grid">
-    <div class="card s6"><div class="card-title">Usuários da organização</div><div class="table-wrap"><table class="t"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th></tr></thead><tbody>${us.map((u) => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${esc(u.perfil)}</td></tr>`).join('')}</tbody></table></div>
-      <form id="nu" style="margin-top:10px"><div class="inline"><input class="input" id="nun" placeholder="Nome" required style="flex:1"><input class="input" id="nue" type="email" placeholder="E-mail" required style="flex:1"></div>
+    <div class="card s6"><div class="card-title">Usuários da organização ${us ? `<span class="card-sub">${us.length}</span>` : ''}</div>
+      ${us ? `<div class="table-wrap"><table class="t"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th></tr></thead><tbody>${us.map((u) => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${esc(perfis[u.perfil] || u.perfil)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Nenhum usuário.</td></tr>'}</tbody></table></div>` : falha(rUs, 'os usuários')}
+      <form id="nu" style="margin-top:10px"><div class="small muted" style="margin-bottom:6px">Adicionar usuário — <strong>Leitor</strong> só consulta; <strong>Editor</strong> envia planilhas e aprova planos; <strong>Administrador</strong> também gerencia usuários, integrações e LGPD.</div>
+      <div class="inline"><input class="input" id="nun" placeholder="Nome" required style="flex:1"><input class="input" id="nue" type="email" placeholder="E-mail" required style="flex:1"></div>
       <div class="inline" style="margin-top:6px"><input class="input" id="nus" type="password" minlength="8" placeholder="Senha inicial (mín. 8)" required style="flex:1"><select class="select" id="nup" style="width:auto"><option value="leitor">Leitor</option><option value="editor">Editor</option><option value="admin">Administrador</option></select><button class="btn btn-primary">Adicionar</button></div></form></div>
     <div class="card s6"><div class="card-title">LGPD — exclusão sob demanda</div>
       <p class="small muted">Dados pessoais detectados (CPF, CNPJ, e-mail, telefone) são mascarados nas telas; só administradores podem revelá-los e cada revelação é registrada. A exclusão abaixo é definitiva.</p>
-      ${S.pid ? `<button class="btn btn-danger" id="lx1" style="margin-top:8px">🗑️ Excluir o projeto atual e todos os seus arquivos</button>` : ''}
+      ${S.pid ? '<button class="btn btn-danger" id="lx1" style="margin-top:8px">🗑️ Excluir o projeto atual e todos os seus arquivos</button>' : '<p class="small muted" style="margin-top:8px">Para excluir um projeto específico, abra-o em “Projetos” e volte aqui.</p>'}
       <div class="inline" style="margin-top:10px"><input class="input" id="lxc" placeholder="Digite EXCLUIR" style="width:160px"><button class="btn btn-danger" id="lx2">Excluir TODA a organização</button></div></div>
-    <div class="card s12"><div class="card-title">Auditoria (últimos 500 eventos)</div><div class="table-wrap" style="max-height:420px"><table class="t"><thead><tr><th>Quando</th><th>Usuário</th><th>Ação</th><th>Projeto</th><th>Detalhe</th></tr></thead><tbody>
-      ${au.map((a) => `<tr><td>${new Date(a.quando * 1000).toLocaleString('pt-BR')}</td><td>${esc(a.usuario)}</td><td>${esc(a.acao)}</td><td class="tech">${esc(a.projeto_id || '')}</td><td class="wrap small">${esc((a.detalhe || '').slice(0, 300))}</td></tr>`).join('')}</tbody></table></div></div></div>`;
-  $('#nu', v).onsubmit = async (e) => { e.preventDefault(); try { await api('/api/usuarios', { body: { nome: $('#nun', v).value, email: $('#nue', v).value, senha: $('#nus', v).value, perfil: $('#nup', v).value } }); toast('Usuário criado.', 'ok'); VIEWS.admin(v); } catch (err) { toast(err.message, 'err'); } };
-  if ($('#lx1', v)) $('#lx1', v).onclick = async () => { if (!confirm('Excluir definitivamente este projeto e seus arquivos?')) return; await api(`/api/projetos/${S.pid}`, { method: 'DELETE' }); S.pid = null; S.meta = null; await carregarProjetos(); irPara('projetos'); toast('Projeto excluído.', 'ok'); };
-  $('#lx2', v).onclick = async () => { try { await api('/api/organizacao?confirmacao=' + encodeURIComponent($('#lxc', v).value), { method: 'DELETE' }); location.reload(); } catch (err) { toast(err.message, 'err'); } };
+    <div class="card s12"><div class="card-title">Auditoria ${au ? `<span class="card-sub">últimos ${au.length} evento(s)</span>` : ''}</div>
+      ${au ? `<div class="table-wrap" style="max-height:420px"><table class="t"><thead><tr><th>Quando</th><th>Usuário</th><th>Ação</th><th>Projeto</th><th>Detalhe</th></tr></thead><tbody>
+      ${au.map((a) => `<tr><td>${quando(a.quando)}</td><td>${esc(a.usuario)}</td><td>${esc(a.acao)}</td><td class="tech">${esc(a.projeto_id || '')}</td><td class="wrap small">${esc(String(a.detalhe ?? '').slice(0, 300))}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Nenhum evento registrado ainda.</td></tr>'}</tbody></table></div>` : falha(rAu, 'a auditoria')}</div></div>`;
+  $$('[data-recarregar]', v).forEach((b) => b.onclick = () => render());
+  $('#nu', v).onsubmit = async (e) => { e.preventDefault(); try { await api('/api/usuarios', { body: { nome: $('#nun', v).value, email: $('#nue', v).value, senha: $('#nus', v).value, perfil: $('#nup', v).value } }); toast('Usuário criado.', 'ok'); render(); } catch (err) { toast(err.message, 'err'); } };
+  if ($('#lx1', v)) $('#lx1', v).onclick = async () => { if (!confirm('Excluir definitivamente este projeto e seus arquivos?')) return; try { await api(`/api/projetos/${S.pid}`, { method: 'DELETE' }); S.pid = null; S.meta = null; await carregarProjetos(); irPara('projetos'); toast('Projeto excluído.', 'ok'); } catch (err) { toast(err.message, 'err'); } };
+  $('#lx2', v).onclick = async () => { if ($('#lxc', v).value !== 'EXCLUIR') { toast('Digite EXCLUIR (em maiúsculas) para confirmar.', 'err'); return; } if (!confirm('Isto apaga TODOS os projetos, usuários e a auditoria da organização. Continuar?')) return; try { await api('/api/organizacao?confirmacao=' + encodeURIComponent($('#lxc', v).value), { method: 'DELETE' }); location.reload(); } catch (err) { toast(err.message, 'err'); } };
 };
 
 /* ───────────── exportação ───────────── */
