@@ -29,6 +29,10 @@ jobs:
           ALRYON_AGENDADOR: "0"
         run: python -m pytest tests -q
 
+      - name: Gravar o número da versão
+        shell: pwsh
+        run: Set-Content -Path app/_versao.py -Value 'VERSAO = "1.0.${{ github.run_number }}"' -Encoding utf8
+
       - name: Empacotar o programa (PyInstaller)
         run: python -m PyInstaller --noconfirm instalador/alryon.spec
 
@@ -39,7 +43,7 @@ jobs:
           $ok = $false
           for ($i = 0; $i -lt 90; $i++) {
             Start-Sleep -Seconds 2
-            try { $r = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/saude" -TimeoutSec 2; if ($r.ok) { $ok = $true; break } } catch {}
+            try { $r = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/saude" -TimeoutSec 2; if ($r.ok -and $r.versao -eq "1.0.${{ github.run_number }}") { $ok = $true; break } } catch {}
           }
           Get-Content saida.log, erro.log -ErrorAction SilentlyContinue
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
@@ -57,6 +61,7 @@ jobs:
             Start-Sleep -Seconds 2
             try { $r = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/saude" -TimeoutSec 2; if ($r.ok) { break } } catch {}
           }
+          $env:ALRYON_VERSAO_ESPERADA = "1.0.${{ github.run_number }}"
           python tools/teste_interface.py http://127.0.0.1:8765 fotos_windows planilha_teste.csv
           $codigo = $LASTEXITCODE
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
