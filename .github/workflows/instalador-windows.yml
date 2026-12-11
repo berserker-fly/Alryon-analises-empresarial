@@ -46,6 +46,31 @@ jobs:
           if (-not $ok) { throw "O programa empacotado não respondeu." }
           Write-Host "Programa empacotado respondeu corretamente."
 
+      - name: Testar a interface no navegador (programa empacotado, no Windows)
+        shell: pwsh
+        run: |
+          pip install playwright
+          python -m playwright install chromium
+          python tools/gerar_dados.py vendas 20000 planilha_teste.csv --sujo
+          $p = Start-Process -FilePath "dist\Alryon\Alryon.exe" -PassThru -RedirectStandardOutput saida2.log -RedirectStandardError erro2.log
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep -Seconds 2
+            try { $r = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/saude" -TimeoutSec 2; if ($r.ok) { break } } catch {}
+          }
+          python tools/teste_interface.py http://127.0.0.1:8765 fotos_windows planilha_teste.csv
+          $codigo = $LASTEXITCODE
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Get-Content erro2.log -ErrorAction SilentlyContinue | Select-Object -Last 40
+          if ($codigo -ne 0) { throw "Teste de interface falhou no Windows." }
+
+      - name: Guardar as fotos do teste no Windows
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fotos-teste-windows
+          path: fotos_windows/
+          if-no-files-found: ignore
+
       - name: Instalar o Inno Setup (se não houver)
         shell: pwsh
         run: |
