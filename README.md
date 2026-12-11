@@ -11,7 +11,14 @@ Você envia uma planilha (CSV, TSV, TXT, XLSX, XLS) **ou conecta um sistema por 
 
 Todo número tem linhagem: clique em um KPI para ver fórmula, SQL, DAX, Python, filtros e as linhas de origem (com o nº da linha no arquivo original).
 
-## Como rodar
+## Instalar no Windows (sem conhecimento técnico)
+
+Baixe o instalador e siga o guia **[COMO_INSTALAR.md](COMO_INSTALAR.md)**:
+https://github.com/berserker-fly/Alryon-analises-empresarial/releases/latest/download/Alryon-Instalador.exe
+
+O instalador é gerado automaticamente pelo GitHub Actions (`.github/workflows/instalador-windows.yml`) a cada atualização da `main`. Antes de publicar, ele roda os testes, empacota o programa e confere se a versão empacotada abre e responde.
+
+## Como rodar (desenvolvedores)
 
 ```bash
 pip install -r requirements.txt
