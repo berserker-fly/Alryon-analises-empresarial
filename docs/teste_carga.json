@@ -1,0 +1,100 @@
+{
+ "maquina": {
+  "cpus": 4,
+  "ram_gb": 15.7,
+  "python": "3.13.18",
+  "so": "Linux-6.18.44-fc-v1523-x86_64-with-glibc2.39"
+ },
+ "execucoes": [
+  {
+   "linhas": 1000000,
+   "arquivo_mb": 80.3,
+   "gerar_arquivo_s": 1.1,
+   "etapas": {
+    "ingestao_perfil_plano": {
+     "segundos": 6.4,
+     "pico_rss_mb": 594
+    },
+    "aprovacao_tipagem_reconciliacao_modelo": {
+     "segundos": 1.5,
+     "pico_rss_mb": 613
+    },
+    "painel_completo": {
+     "segundos": 1.6,
+     "pico_rss_mb": 423
+    },
+    "painel_com_filtro": {
+     "segundos": 0.6,
+     "pico_rss_mb": 420
+    }
+   },
+   "total_s": 10.1,
+   "pico_rss_mb": 613,
+   "reconciliacao": "1.000.000 lidas = 1.000.000 processadas + 0 rejeitadas",
+   "reconcilia": true,
+   "consistencia_painel": true,
+   "registros_painel": 1000000.0,
+   "data": "2026-12-11 16:06"
+  },
+  {
+   "linhas": 5000000,
+   "arquivo_mb": 401.4,
+   "gerar_arquivo_s": 5.8,
+   "etapas": {
+    "ingestao_perfil_plano": {
+     "segundos": 20.9,
+     "pico_rss_mb": 1315
+    },
+    "aprovacao_tipagem_reconciliacao_modelo": {
+     "segundos": 5.0,
+     "pico_rss_mb": 1642
+    },
+    "painel_completo": {
+     "segundos": 5.4,
+     "pico_rss_mb": 785
+    },
+    "painel_com_filtro": {
+     "segundos": 1.8,
+     "pico_rss_mb": 524
+    }
+   },
+   "total_s": 33.1,
+   "pico_rss_mb": 1642,
+   "reconciliacao": "5.000.000 lidas = 5.000.000 processadas + 0 rejeitadas",
+   "reconcilia": true,
+   "consistencia_painel": true,
+   "registros_painel": 5000000.0,
+   "data": "2026-12-11 16:07"
+  },
+  {
+   "linhas": 20000000,
+   "arquivo_mb": 1605.4,
+   "gerar_arquivo_s": 22.8,
+   "etapas": {
+    "ingestao_perfil_plano": {
+     "segundos": 64.0,
+     "pico_rss_mb": 4257
+    },
+    "aprovacao_tipagem_reconciliacao_modelo": {
+     "segundos": 15.7,
+     "pico_rss_mb": 4496
+    },
+    "painel_completo": {
+     "segundos": 14.2,
+     "pico_rss_mb": 2159
+    },
+    "painel_com_filtro": {
+     "segundos": 12.7,
+     "pico_rss_mb": 860
+    }
+   },
+   "total_s": 106.6,
+   "pico_rss_mb": 4496,
+   "reconciliacao": "20.000.000 lidas = 20.000.000 processadas + 0 rejeitadas",
+   "reconcilia": true,
+   "consistencia_painel": true,
+   "registros_painel": 20000000.0,
+   "data": "2026-12-11 16:09"
+  }
+ ]
+}
